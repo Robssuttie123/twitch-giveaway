@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /overlay/
+Disallow: /auth/
+
+Sitemap: https://thesimplegiveaway.com/sitemap.xml
