@@ -39,13 +39,16 @@ router.get('/dashboard', ensureAuthenticated, async (req, res) => {
   req.session.winners = null;
   req.session.warning = null;
 
+  const isAdmin = !!(process.env.ADMIN_TWITCH_ID && String(user.twitchId) === String(process.env.ADMIN_TWITCH_ID));
+
   res.render('dashboard', {
     user,
     entries,
     commandUpdated,
     winners,
     warning,
-    encryptedTwitchId
+    encryptedTwitchId,
+    isAdmin
   });
 });
 

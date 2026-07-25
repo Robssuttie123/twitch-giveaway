@@ -8,6 +8,7 @@ require('dotenv').config();
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
 const overlayRoutes = require('./routes/overlay');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -63,6 +64,7 @@ app.use(passport.initialize());
 app.use(passport.session());
 app.use('/', authRoutes);
 app.use('/', dashboardRoutes);
+app.use('/', adminRoutes);
 
 app.get('/', (req, res) => {
   res.render('home', { user: req.user });

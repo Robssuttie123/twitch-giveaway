@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - Giveaway Dashboard</title>
+
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-gradient-light: linear-gradient(135deg, #4facfe, #8e44ad);
+      --bg-gradient-dark: linear-gradient(135deg, #2c3e50, #000000);
+      --text-color-light: white;
+      --text-color-dark: #f0f0f0;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Montserrat', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      color: var(--text-color-light);
+      text-align: center;
+      background: var(--bg-gradient-light);
+      transition: background 0.5s, color 0.3s;
+    }
+
+    body.dark {
+      background: var(--bg-gradient-dark);
+      color: var(--text-color-dark);
+    }
+
+    h1 { margin-top: 1.5em; font-size: 2.2em; text-shadow: 1px 1px 4px rgba(0,0,0,0.3); }
+    h2 { font-size: 1.3em; margin-bottom: 0.3em; }
+
+    .admin-content {
+      margin-top: 1em;
+      width: 100%;
+      max-width: 700px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2em;
+      padding: 0 1em 2em;
+      box-sizing: border-box;
+    }
+
+    .panel {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 1em 1.2em;
+      box-sizing: border-box;
+    }
+
+    body.dark .panel { background: rgba(255, 255, 255, 0.05); }
+
+    .panel-count { font-size: 1em; opacity: 0.85; margin-bottom: 0.6em; }
+
+    .user-list { list-style: none; padding: 0; margin: 0; max-height: 320px; overflow-y: auto; }
+
+    .user-list li {
+      text-align: left;
+      padding: 0.5em 0.3em;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5em;
+    }
+
+    .user-list li:last-child { border-bottom: none; }
+
+    .user-list a {
+      color: inherit;
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    .user-list a:hover { text-decoration: underline; }
+
+    .user-meta { font-size: 0.8em; opacity: 0.75; white-space: nowrap; }
+
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2ecc71;
+      margin-right: 0.5em;
+      flex-shrink: 0;
+    }
+
+    .empty-note { opacity: 0.7; font-style: italic; padding: 0.5em 0.3em; text-align: left; }
+
+    .back-link {
+      color: inherit;
+      text-decoration: underline;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>ADMIN</h1>
+
+  <div class="admin-content">
+    <div class="panel">
+      <h2>🟢 Currently Logged In</h2>
+      <div class="panel-count"><%= activeCount %> streamer<%= activeCount === 1 ? '' : 's' %> with a live session</div>
+      <ul class="user-list">
+        <% if (activeUsers.length === 0) { %>
+          <li class="empty-note">Nobody is currently logged in.</li>
+        <% } else { %>
+          <% activeUsers.forEach(u => { %>
+            <li>
+              <span><span class="live-dot"></span><a href="https://twitch.tv/<%= u.username %>" target="_blank" rel="noopener noreferrer"><%= u.username %></a></span>
+            </li>
+          <% }) %>
+        <% } %>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2>👥 Unique Users - Last 7 Days</h2>
+      <div class="panel-count"><%= recentCount %> unique streamer<%= recentCount === 1 ? '' : 's' %> logged in this week</div>
+      <ul class="user-list">
+        <% if (recentUsers.length === 0) { %>
+          <li class="empty-note">No logins in the past 7 days.</li>
+        <% } else { %>
+          <% recentUsers.forEach(u => { %>
+            <li>
+              <a href="https://twitch.tv/<%= u.username %>" target="_blank" rel="noopener noreferrer"><%= u.username %></a>
+              <span class="user-meta"><%= new Date(u.lastLoginAt).toLocaleString('en-GB') %></span>
+            </li>
+          <% }) %>
+        <% } %>
+      </ul>
+    </div>
+
+    <a class="back-link" href="/dashboard">← Back to Dashboard</a>
+  </div>
+
+  <script>
+    const isDark = localStorage.getItem('darkMode') === 'true';
+    if (isDark) document.body.classList.add('dark');
+  </script>
+</body>
+</html>

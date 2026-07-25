@@ -391,6 +391,12 @@
         <a href="/instructions" style="color: white; font-weight: bold; text-decoration: underline;">Overlay Instructions</a>
       </div>
     
+      <% if (isAdmin) { %>
+        <div style="margin-bottom: 1em;">
+          <a href="/admin" style="display:inline-block; padding:0.5em 1em; border-radius:6px; background-color:#8e44ad; color:white; font-weight:bold; text-decoration:none;">🛠 Admin</a>
+        </div>
+      <% } %>
+
       <form action="/logout" method="POST">
         <button type="submit">Logout</button>
       </form>
