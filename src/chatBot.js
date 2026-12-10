@@ -60,14 +60,8 @@ async function refreshTwitchToken(user) {
   }
 }
 
-async function connectClient(user, twitchUsername) {
-  const accessToken = decryptToken(user.accessToken);
-  if (!accessToken) {
-    console.warn(`⚠️ No usable access token for ${twitchUsername}; they need to log in again.`);
-    return null;
-  }
-
-  const client = new tmi.Client({
+function buildClient(twitchUsername, accessToken) {
+  return new tmi.Client({
     options: { debug: false },
     identity: {
       username: twitchUsername,
@@ -75,30 +69,45 @@ async function connectClient(user, twitchUsername) {
     },
     channels: [twitchUsername]
   });
+}
 
+// tmi.js rejects a failed connect with a plain string, not an Error object.
+async function tryConnect(twitchUsername, accessToken) {
+  const client = buildClient(twitchUsername, accessToken);
   try {
     await client.connect();
-    return client;
+    return { client };
   } catch (err) {
-    if (err?.message?.includes('Login authentication failed')) {
-      console.warn(`⚠️ Token expired for ${twitchUsername}. Attempting refresh...`);
-      const newToken = await refreshTwitchToken(user);
-
-      if (!newToken) return null;
-
-      client.opts.identity.password = `oauth:${newToken}`;
-      try {
-        await client.connect();
-        return client;
-      } catch (retryErr) {
-        console.error(`❌ Reconnection failed for ${twitchUsername}`, retryErr);
-        return null;
-      }
-    } else {
-      console.error(`❌ Failed to connect to chat for ${twitchUsername}`, err?.message || err);
-      return null;
-    }
+    const message = typeof err === 'string' ? err : (err && err.message) || String(err);
+    return { error: message };
   }
+}
+
+async function connectClient(user, twitchUsername) {
+  const accessToken = decryptToken(user.accessToken);
+  if (!accessToken) {
+    console.warn(`⚠️ No usable access token for ${twitchUsername}; they need to log in again.`);
+    return null;
+  }
+
+  const first = await tryConnect(twitchUsername, accessToken);
+  if (first.client) return first.client;
+
+  if (!/login authentication failed/i.test(first.error)) {
+    console.error(`❌ Failed to connect to chat for ${twitchUsername}`, first.error);
+    return null;
+  }
+
+  // Twitch access tokens only last a few hours: get a fresh one and try once more.
+  console.warn(`⚠️ Token expired for ${twitchUsername}. Attempting refresh...`);
+  const newToken = await refreshTwitchToken(user);
+  if (!newToken) return null; // refresh failed; the streamer needs to log in again
+
+  const second = await tryConnect(twitchUsername, newToken);
+  if (second.client) return second.client;
+
+  console.error(`❌ Reconnection failed for ${twitchUsername}`, second.error);
+  return null;
 }
 
 async function startChatListenerForStreamer(twitchUsername, twitchId) {
