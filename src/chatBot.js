@@ -9,6 +9,21 @@ const connectedClients = {};
 const connecting = new Set(); // usernames with a connection attempt in progress
 const lockedGiveaways = new Set();
 
+// Per-streamer facts kept in memory so ordinary chat messages cost no database work.
+// twitchId -> { userId, command, giveawayId, entered:Set, kicked:Set, loadedAt }
+const CACHE_TTL_MS = 60 * 1000; // backstop: re-read from the database at least this often
+const streamerState = new Map();
+const stateLoads = new Map();   // twitchId -> promise (so concurrent messages share one load)
+
+// Idle tracking: twitchUsername -> { twitchId, lastActivity }
+const listenerMeta = new Map();
+const num = (value, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+const IDLE_MS = num(process.env.LISTENER_IDLE_HOURS, 2) * 60 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+
 // 🔄 Ensure locks are cleared on server restart
 lockedGiveaways.clear();
 
@@ -110,7 +125,61 @@ async function connectClient(user, twitchUsername) {
   return null;
 }
 
+async function loadStreamerState(twitchId) {
+  const user = await prisma.user.findUnique({ where: { twitchId } });
+  if (!user) return null;
+
+  const giveaway = await prisma.giveaway.findFirst({ where: { userId: user.id, isActive: true } });
+  const state = {
+    userId: user.id,
+    command: (user.command || '').trim().toLowerCase(),
+    giveawayId: giveaway ? giveaway.id : null,
+    entered: new Set(),
+    kicked: new Set(),
+    loadedAt: Date.now()
+  };
+
+  if (giveaway) {
+    const [entries, kicked] = await Promise.all([
+      prisma.entry.findMany({ where: { giveawayId: giveaway.id }, select: { username: true } }),
+      prisma.kickedUser.findMany({ where: { giveawayId: giveaway.id }, select: { username: true } })
+    ]);
+    entries.forEach(e => state.entered.add(e.username));
+    kicked.forEach(k => state.kicked.add(k.username));
+  }
+  return state;
+}
+
+async function getStreamerState(twitchId) {
+  const cached = streamerState.get(twitchId);
+  if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) return cached;
+
+  if (!stateLoads.has(twitchId)) {
+    const load = loadStreamerState(twitchId)
+      .then(state => {
+        if (state) streamerState.set(twitchId, state); else streamerState.delete(twitchId);
+        return state;
+      })
+      .finally(() => stateLoads.delete(twitchId));
+    stateLoads.set(twitchId, load);
+  }
+  return stateLoads.get(twitchId);
+}
+
+// Call after anything changes a streamer's giveaway (kick, reset, cleanup...).
+// The next chat message re-reads the facts from the database.
+function invalidateStreamerCache(twitchId) {
+  streamerState.delete(twitchId);
+}
+
+// Record that a streamer (or their overlay) is doing something, so the idle sweep leaves them alone.
+function markActive(twitchUsername) {
+  const meta = listenerMeta.get(twitchUsername);
+  if (meta) meta.lastActivity = Date.now();
+}
+
 async function startChatListenerForStreamer(twitchUsername, twitchId) {
+  markActive(twitchUsername);
   if (connectedClients[twitchUsername] || connecting.has(twitchUsername)) return;
   connecting.add(twitchUsername);
 
@@ -124,77 +193,59 @@ async function startChatListenerForStreamer(twitchUsername, twitchId) {
     console.log('🟢 Connected to chat as:', twitchUsername);
 
     client.on('message', async (channel, tags, message, self) => {
-      if (self) return;
-
-      const username = tags.username.toLowerCase();
-      const command = message.trim().toLowerCase();
-
-      const freshUser = await prisma.user.findUnique({ where: { twitchId } });
-      if (!freshUser) return;
-
-      // ✅ Check if giveaway is locked (no new entries allowed)
-      if (isGiveawayLocked(freshUser.id)) {
-        return; // Ignore new entries
-      }
-
-      const expected = freshUser.command.toLowerCase();
-      if (command !== expected) return;
-
-      const activeGiveaway = await prisma.giveaway.findFirst({
-        where: { userId: freshUser.id, isActive: true }
-      });
-      if (!activeGiveaway) return;
-
-      // ✅ Check if user was previously kicked from this giveaway
-      const isKicked = await prisma.kickedUser.findFirst({
-        where: {
-          giveawayId: activeGiveaway.id,
-          username
-        }
-      });
-      if (isKicked) {
-        return;
-      }
-
-      // ✅ Check for existing entry
-      const alreadyEntered = await prisma.entry.findFirst({
-        where: {
-          giveawayId: activeGiveaway.id,
-          username
-        }
-      });
-      if (alreadyEntered) return;
+      if (self || !tags || !tags.username) return;
 
       try {
-        await prisma.entry.create({
-          data: {
-            username,
-            twitchId,
-            giveawayId: activeGiveaway.id
+        const state = await getStreamerState(twitchId);
+        if (!state) return;
+
+        // Almost every chat message ends here, without touching the database.
+        if (message.trim().toLowerCase() !== state.command) return;
+
+        if (isGiveawayLocked(state.userId)) return; // winners picked: no new entries
+        if (!state.giveawayId) return;               // no active giveaway
+
+        const username = tags.username.toLowerCase();
+        if (state.kicked.has(username) || state.entered.has(username)) return;
+
+        state.entered.add(username); // claim it first so a double-post can't race
+        try {
+          await prisma.entry.create({
+            data: { username, twitchId, giveawayId: state.giveawayId }
+          });
+        } catch (err) {
+          if (err.code === 'P2002') {
+            console.log(`⚠️ Duplicate entry prevented for ${username} in giveaway ${state.giveawayId}`);
+          } else {
+            state.entered.delete(username);
+            console.error('❌ Error creating entry:', err);
           }
-        });
+          return;
+        }
 
+        markActive(twitchUsername);
         const io = getIO();
-        const encryptedTwitchId = encrypt(twitchId);
-        io.to(encryptedTwitchId).emit('entryUpdate', { entry: username });
-
+        io.to(encrypt(twitchId)).emit('entryUpdate', { entry: username });
         console.log(`${username} entered the giveaway for ${channel}`);
       } catch (err) {
-        if (err.code === 'P2002') {
-          console.log(`⚠️ Duplicate entry prevented for ${username} in giveaway ${activeGiveaway.id}`);
-        } else {
-          console.error('❌ Error creating entry:', err);
-        }
+        console.error('❌ Error handling chat message:', err.message || err);
       }
     });
 
     connectedClients[twitchUsername] = client;
+    listenerMeta.set(twitchUsername, { twitchId, lastActivity: Date.now() });
   } finally {
     connecting.delete(twitchUsername);
   }
 }
 
 function stopChatListenerForStreamer(twitchUsername) {
+  const meta = listenerMeta.get(twitchUsername);
+  if (meta) {
+    streamerState.delete(meta.twitchId);
+    listenerMeta.delete(twitchUsername);
+  }
+
   const client = connectedClients[twitchUsername];
   if (client) {
     client.disconnect()
@@ -206,6 +257,42 @@ function stopChatListenerForStreamer(twitchUsername) {
       });
     delete connectedClients[twitchUsername];
   }
+}
+
+// Does this streamer have an overlay or dashboard page open right now?
+// Both join the streamer's socket room, so an open OBS source counts as "in use".
+function hasOpenPage(twitchId) {
+  try {
+    const room = getIO().sockets.adapter.rooms.get(encrypt(twitchId));
+    return !!room && room.size > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Disconnect listeners nobody has used for IDLE_MS. They come back by themselves when
+// the streamer opens their dashboard or presses Set Command / Restart.
+function sweepIdleListeners(now = Date.now()) {
+  let closed = 0;
+  for (const [username, meta] of [...listenerMeta.entries()]) {
+    if (hasOpenPage(meta.twitchId)) {
+      meta.lastActivity = now;
+      continue;
+    }
+    if (now - meta.lastActivity < IDLE_MS) continue;
+
+    console.log(`💤 Closing idle chat listener for ${username} (no activity for ${Math.round((now - meta.lastActivity) / 360000) / 10}h).`);
+    stopChatListenerForStreamer(username);
+    closed++;
+  }
+  return closed;
+}
+
+function startIdleSweeper() {
+  setInterval(() => {
+    try { sweepIdleListeners(); } catch (err) { console.error('❌ Idle sweep failed:', err.message || err); }
+  }, SWEEP_INTERVAL_MS).unref();
+  console.log(`💤 Idle listener sweep every ${SWEEP_INTERVAL_MS / 3600000}h (closing listeners unused for ${IDLE_MS / 3600000}h or more).`);
 }
 
 // After a deploy/restart every listener is gone. Reconnect the ones that matter:
@@ -234,6 +321,10 @@ module.exports = {
   startChatListenerForStreamer,
   stopChatListenerForStreamer,
   restoreChatListeners,
+  invalidateStreamerCache,
+  markActive,
+  sweepIdleListeners,
+  startIdleSweeper,
   lockGiveaway,
   unlockGiveaway
 };

@@ -20,4 +20,7 @@ server.listen(PORT, () => {
 
   // Reconnect chat for streamers with an active giveaway (listeners don't survive a restart)
   setTimeout(() => require('./chatBot').restoreChatListeners(), 5000).unref();
+
+  // Close chat listeners that nobody has used for a while (LISTENER_IDLE_HOURS, default 2)
+  require('./chatBot').startIdleSweeper();
 });

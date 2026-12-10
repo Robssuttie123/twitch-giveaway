@@ -6,8 +6,14 @@ const prisma = require('../db');
 const asyncHandler = require('../utils/asyncHandler');
 const { getIO } = require('../socket');
 const { sampleSize } = require('lodash');
-const { startChatListenerForStreamer, stopChatListenerForStreamer, lockGiveaway, unlockGiveaway } = require('../chatBot');
+const { startChatListenerForStreamer, stopChatListenerForStreamer, lockGiveaway, unlockGiveaway, invalidateStreamerCache, markActive } = require('../chatBot');
 const { encrypt } = require('../utils/crypto');
+
+// Any dashboard request counts as activity, so an in-use chat listener is never closed as idle.
+router.use((req, res, next) => {
+  if (req.user && req.user.username) markActive(req.user.username);
+  next();
+});
 
 // Standalone route (was nested before)
 router.get('/instructions', (req, res) => {
@@ -206,6 +212,8 @@ router.post('/dashboard/kick/:username', ensureAuthenticated, asyncHandler(async
         }
       })
     ]);
+
+    invalidateStreamerCache(twitchId); // the next chat message re-reads entries/kicked
 
     // Send the fresh full list so overlay redraws accurately
     const updatedEntries = await prisma.entry.findMany({

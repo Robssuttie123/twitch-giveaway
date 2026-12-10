@@ -1,6 +1,6 @@
 const cron = require('node-cron');
 const prisma = require('../db');
-const { stopChatListenerForStreamer, unlockGiveaway } = require('../chatBot');
+const { stopChatListenerForStreamer, unlockGiveaway, invalidateStreamerCache } = require('../chatBot');
 const { getIO } = require('../socket');
 const { encrypt } = require('../utils/crypto');
 const { encryptToken, isEncrypted, PREFIX, encryptionAvailable } = require('../utils/tokenCrypto');
@@ -112,6 +112,7 @@ async function resetExpiredActiveGiveaways() {
         prisma.giveaway.update({ where: { id: g.id }, data: { createdAt: new Date() } })
       ]);
       unlockGiveaway(g.userId);
+      invalidateStreamerCache(g.user.twitchId);
       cleared++;
       try {
         // Tell any open overlay to redraw (it refetches the now-empty list).
