@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How to set up | The Simple Giveaway</title>
+  <meta name="description" content="Set up The Simple Giveaway in a few minutes: log in with Twitch, add the overlay to OBS, choose your chat command and run your first giveaway.">
+  <link rel="canonical" href="https://thesimplegiveaway.com/setup">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    .wrap.page{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+    main{flex:1}
+    h1{font-size:clamp(2rem,4.2vw,3.2rem);line-height:1.1;margin:1.5rem 0 .8rem;font-weight:800;text-shadow:1px 1px 4px rgba(0,0,0,.25)}
+    .lead{font-size:1.1rem;line-height:1.6;font-weight:500;margin:0 0 2.5rem;max-width:36rem}
+    .steps{list-style:none;margin:0;padding:0;max-width:44rem;counter-reset:s}
+    .steps > li{position:relative;padding:0 0 2.2rem 4rem;counter-increment:s}
+    .steps > li:before{content:counter(s);position:absolute;top:0;left:0;width:2.6rem;height:2.6rem;border-radius:50%;background:#fff;color:#5b2c83;font-weight:800;display:grid;place-items:center;z-index:1}
+    body.dark .steps > li:before{background:var(--text-dark);color:#111}
+    .steps > li:after{content:"";position:absolute;top:2.6rem;bottom:0;left:1.3rem;width:2px;background:rgba(255,255,255,.35)}
+    .steps > li:last-child{padding-bottom:0}
+    .steps > li:last-child:after{display:none}
+    .steps h2{margin:.35rem 0 .5rem;font-size:1.25rem;font-weight:700}
+    .steps p{margin:0 0 .6rem;line-height:1.65;font-weight:500}
+    .steps ul{margin:.3rem 0 0;padding-left:1.2rem;line-height:1.7;font-weight:500}
+    .steps code{background:var(--panel);padding:.1em .45em;border-radius:5px;font-size:.95em}
+    body.dark .steps code{background:var(--panel-dark)}
+    .end{margin:2.5rem auto 1rem;padding:1rem 1.4rem;border-radius:14px;background:var(--panel);width:fit-content;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:.7rem;text-align:center}
+    body.dark .end{background:var(--panel-dark)}
+    .end h2{margin:0;font-size:1.1rem}
+    .end .row{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center}
+    .end .btn{padding:.55em 1.3em;font-size:.95rem}
+    footer{margin-top:auto;text-align:center;padding:1rem 1rem 1.4rem;font-size:.9rem;opacity:.9}
+    footer p{margin:.3rem 0}
+    @media (min-width:1000px){
+      h1{margin:.5rem 0 .6rem}
+      .lead{margin-bottom:1.6rem}
+      .steps{max-width:none;display:grid;grid-template-columns:repeat(5,1fr);gap:1.4rem}
+      .steps > li{padding:3.5rem 0 0}
+      .steps > li:after{top:1.3rem;bottom:auto;left:2.8rem;right:-1.4rem;width:auto;height:2px}
+      .steps h2{font-size:1.05rem;margin:0 0 .4rem}
+      .steps p,.steps ul{font-size:.86rem;line-height:1.45}
+      .steps ul{padding-left:1rem;margin:0}
+      .steps > li{padding-bottom:0}
+      .steps p{margin:0}
+      footer{padding:.6rem 1rem 1.2rem}
+      h1{font-size:2.4rem}
+      .lead{font-size:1rem;margin-bottom:1.2rem;max-width:none}
+    }
+    @media (min-width:1000px) and (max-height:720px){
+      header.top{padding:.7rem 0}
+      h1{font-size:2rem;margin:.2rem 0 .4rem}
+      .lead{margin-bottom:.8rem}
+      .steps > li{padding-top:3.1rem}
+      .end{margin-top:1rem;padding:.6rem 1.2rem}
+    }
+    @media (max-width:560px){.steps > li{padding-left:3.4rem}}
+  </style>
+</head>
+<body>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark');</script>
+  <div class="wrap page">
+    <header class="top">
+      <a class="brand" href="/">The Simple Giveaway</a>
+      <label class="toggle-switch" title="Dark mode">
+        <input type="checkbox" id="darkModeSwitch" aria-label="Dark mode">
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <main>
+      <h1>How to set up</h1>
+      <p class="lead">It takes a few minutes, and you only do it once. After that, every giveaway is just a command and a click.</p>
+
+      <ol class="steps">
+        <li>
+          <h2>Log in with Twitch</h2>
+          <p>Use the Log in with Twitch button. There is no separate account to make. We only use your Twitch name and ID so the app can read your chat.</p>
+        </li>
+        <li>
+          <h2>Copy your overlay link</h2>
+          <p>On your dashboard, find <strong>Your OBS Overlay URL</strong> at the bottom of the page and press <strong>Copy</strong>. Keep this link to yourself, it is the link to your own overlay.</p>
+        </li>
+        <li>
+          <h2>Add the overlay to OBS</h2>
+          <ul>
+            <li>In OBS Studio, click <strong>+</strong> under <strong>Sources</strong> and choose <strong>Browser</strong>.</li>
+            <li>Paste your overlay link into the <strong>URL</strong> box.</li>
+            <li>Set the width to <code>1920</code> and the height to <code>1080</code>, then click <strong>OK</strong>.</li>
+            <li>Resize it in your scene however you like.</li>
+          </ul>
+        </li>
+        <li>
+          <h2>Choose your command</h2>
+          <p>Type the command you want viewers to use, for example <code>!giveaway</code>, into the command box on your dashboard and press <strong>Set Command</strong>. You can change it whenever you want.</p>
+        </li>
+        <li>
+          <h2>Run your giveaway</h2>
+          <p>Tell chat the command. Each name appears on your overlay and on your dashboard as people enter. Use <strong>Kick</strong> to remove an entry, then choose how many winners you want and press <strong>Pick Winner(s)</strong>. Press <strong>Restart Giveaway</strong> when you are ready for the next round.</p>
+        </li>
+      </ol>
+
+      <div class="end">
+        <h2>All set?</h2>
+        <div class="row">
+          <% if (user) { %>
+            <a class="btn btn-primary" href="/dashboard">Open your dashboard</a>
+          <% } else { %>
+            <a class="btn btn-primary" href="/auth/twitch/">Log in with Twitch</a>
+          <% } %>
+          <a class="btn btn-ghost" href="/">&larr; Back to home</a>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <p>Created by Robssuttie123</p>
+      <p><a href="/privacy">Privacy &amp; Terms of Service</a></p>
+      <div class="kofi-button-container">
+        <a href="https://streamelements.com/robssuttie123/tip" target="_blank" rel="noopener noreferrer">🎁 Support Hosting and Development</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const sw = document.getElementById('darkModeSwitch');
+    sw.checked = document.body.classList.contains('dark');
+    sw.addEventListener('change', () => {
+      document.body.classList.toggle('dark', sw.checked);
+      localStorage.setItem('darkMode', sw.checked ? 'true' : 'false');
+    });
+  </script>
+</body>
+</html>

@@ -42,140 +42,227 @@
   <meta name="twitter:description" content="Run giveaways live on Twitch with our super simple app! Free, fast, and straight to the point!">
   <meta name="twitter:image" content="https://thesimplegiveaway.com/images/og-image.png">
 
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
   <style>
-    body {
-      margin: 0;
-      height: 100vh;
-      font-family: 'Montserrat', sans-serif;
-      background: linear-gradient(135deg, #4facfe, #8e44ec);
-      color: white;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-    }
+    html,body{height:100%;overflow:hidden}
+    .wrap.fit{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+    main{flex:1;min-height:0;display:flex;align-items:center}
+    .hero{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:2.5rem;align-items:center}
+    h1{font-size:clamp(1.9rem,min(4.4vw,7dvh),3.7rem);line-height:1.08;margin:0 0 1rem;font-weight:800;text-shadow:1px 1px 4px rgba(0,0,0,.25)}
+    .lead{font-size:1.15rem;line-height:1.6;font-weight:500;margin:0 0 1.8rem;max-width:30rem}
+    .cta-row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
+    .fine{margin:1rem 0 0;font-size:.9rem;opacity:.85}
 
-    h1 {
-      font-size: 3em;
-      margin-bottom: 0.2em;
-      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
-    }
+    /* ---- live demo ---- */
+    .demo{width:min(100%,calc((100dvh - 14rem) * 2.5));justify-self:end;display:grid;grid-template-columns:minmax(0,1fr) 30%;gap:.6rem;padding:.6rem;border-radius:16px;background:var(--panel);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+    body.dark .demo{background:var(--panel-dark)}
+    .stage{container-type:inline-size;position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;color:#fff;
+      background:radial-gradient(circle at 75% 85%,#2b3a67 0,transparent 55%),radial-gradient(circle at 15% 90%,#4a2368 0,transparent 50%),#10131f}
+    .live{position:absolute;right:3cqw;bottom:3cqw;display:flex;align-items:center;gap:1.2cqw;font-size:2.2cqw;font-weight:700;background:rgba(0,0,0,.55);padding:.8cqw 1.6cqw;border-radius:1cqw}
+    .live i{width:1.4cqw;height:1.4cqw;border-radius:50%;background:#e74c3c;animation:blink 1.4s infinite}
+    @keyframes blink{50%{opacity:.25}}
+    .ov{position:absolute;inset:0;padding:3.5cqw 4cqw;text-align:center}
+    .ov-brand{font-size:2cqw;opacity:.85;margin-bottom:.8cqw}
+    .ov-brand b{color:var(--gold)}
+    .ov-count{font-size:4.4cqw;font-weight:700;text-shadow:0 0 6px rgba(0,0,0,.6)}
+    .ov-count span{opacity:.8;margin:0 1cqw;font-weight:500}
+    .ov-line{width:62%;height:.7cqw;margin:1.4cqw auto 2cqw;border-radius:2px;background:linear-gradient(90deg,#a64ff0,#d77aff,#a64ff0);animation:pulse 2s infinite ease-in-out}
+    @keyframes pulse{0%,100%{box-shadow:0 0 1.6cqw var(--glow),0 0 3cqw var(--glow)}50%{box-shadow:0 0 2.4cqw #d77aff,0 0 4.6cqw #d77aff}}
+    .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:1.1cqw;align-content:flex-start}
+    .chip{background:rgba(255,255,255,.15);padding:.9cqw 1.7cqw;border-radius:.8cqw;font-size:3cqw;font-weight:600;line-height:1;white-space:nowrap;animation:pop .4s ease-out backwards;transition:background .1s,color .1s,transform .1s,opacity .2s,box-shadow .1s}
+    .stage.won .ov-count{visibility:hidden}
+    @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+    .win{position:absolute;left:0;right:0;top:26%;text-align:center;opacity:0;transform:scale(.85);transition:opacity .4s,transform .4s;pointer-events:none}
+    .win.show{opacity:1;transform:scale(1)}
+    .win .t{font-size:5cqw;font-weight:700}
+    .win .n{font-size:8cqw;font-weight:800;color:var(--gold);margin-top:1cqw;text-shadow:0 0 2cqw rgba(255,215,0,.5)}
+    #conf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .chat{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:rgba(10,12,20,.7);color:#f0f0f0;font-size:.78rem;min-height:0}
+    .chat h3{margin:0;padding:.55rem .7rem;font-size:.75rem;font-weight:700;border-bottom:1px solid rgba(255,255,255,.12)}
+    .msgs{flex:1;min-height:0;padding:.5rem .7rem;display:flex;flex-direction:column;justify-content:flex-end;gap:.35rem;overflow:hidden}
+    .msg{line-height:1.3;word-break:break-word;animation:pop .25s ease-out both}
+    .msg b{margin-right:.35em}
+    .msg.cmd span{color:#2ecc71;font-weight:700}
+    .dash{grid-column:1/-1;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;padding:.55rem .8rem;border-radius:10px;background:rgba(255,255,255,.1);font-size:.9rem;font-weight:600}
+    body.dark .dash{background:rgba(255,255,255,.06)}
+    .dash .sp{flex:1}
+    .fake{font:inherit;font-weight:600;font-size:.82rem;padding:.45em 1em;border-radius:6px;border:0;color:#fff;background:var(--btn);transition:transform .12s,filter .12s;cursor:default}
+    body.dark .fake{background:var(--btn-dark);color:var(--text-dark)}
+    .fake.go{background:var(--green)}
+    body.dark .fake.go{background:var(--green);color:#0b2e1a}
+    .fake.press{transform:scale(.92);filter:brightness(1.25)}
 
-    h2 {
-      font-size: 2em;
-      margin-bottom: 0.2em;
-      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
-    }
+    /* ---- sections ---- */
 
-    p {
-      font-size: 1.2em;
-      margin-bottom: 1.5em;
+    .home-foot{display:flex;flex-direction:column;align-items:center;gap:.9rem;padding:.6rem 0 1.4rem;font-size:.95rem;font-weight:600;opacity:.9;text-align:center}
+    .home-foot p{margin:0}
+    @media (max-width:900px){
+      .hero{grid-template-columns:1fr;gap:1.2rem}
+      .demo{justify-self:center;width:min(100%,calc((100dvh - 17rem) * 1.7))}
+      .fine{display:none}
     }
-
-    .login-button {
-      background-color: #3498db;
-      color: white;
-      padding: 0.8em 2em;
-      border: none;
-      border-radius: 10px;
-      font-size: 1.1em;
-      cursor: pointer;
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
-      text-decoration: none;
-      transition: background-color 0.3s ease;
+    @media (max-width:900px) and (max-height:820px){.lead{display:none}}
+    @media (max-width:560px){
+      .demo{grid-template-columns:1fr}
+      .chat{display:none}
     }
-
-    .login-button:hover {
-      background-color: #2980b9;
+    @media (prefers-reduced-motion:reduce){
+      .live i,.ov-line{animation:none}
+      .chip,.msg{animation:none}
+      .btn,.win,.chip,.fake{transition:none}
     }
-
-    footer {
-      position: absolute;
-      bottom: 20px;
-      font-size: 0.9em;
-      opacity: 0.7;
-    }
-
-    .modal {
-      position: fixed;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      background-color: #27ae60;
-      color: white;
-      padding: 1em 2em;
-      border-radius: 8px;
-      z-index: 9999;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-      opacity: 1;
-      animation: fadeOut 4s forwards;
-    }
-
-    .modal-content {
-      font-weight: bold;
-    }
-
-    @keyframes fadeOut {
-      0% { opacity: 1; }
-      75% { opacity: 1; }
-      100% { opacity: 0; display: none; }
-    }
-
-    .emoji {
-      font-size: 1.4em;
-      margin-right: 0.2em;
-    }
-
-    .kofi-button-container {
-      position: fixed;
-      bottom: 1em;
-      right: 1em;
-      z-index: 1000;
-    }
-
-    .kofi-button-container a {
-      display: inline-block;
-      padding: 0.3em 0.8em;
-      font-size: 0.85em;
-      border-radius: 6px;
-      background-color: #3498db;
-      color: white;
-      text-decoration: none;
-      font-family: 'Montserrat', sans-serif;
-      transition: background-color 0.3s;
-    }
-
-    .kofi-button-container a:hover {
-      background-color: #2980b9;
-    }
-
-    body.dark .kofi-button-container a {
-      background-color: #333;
-      color: #f0f0f0;
-    }
-
-    body.dark .kofi-button-container a:hover {
-      background-color: #444;
-    }
-
   </style>
 </head>
 <body>
-  <h1>WELCOME TO THE SIMPLE GIVEAWAY APP</h1>
-  <p>The most simple and efficient tool for Twitch giveaways!</p>
-  <a class="login-button" href="/auth/twitch/">Login with Twitch</a>
-  <footer>
-    <p style="margin-top: 0.5em;">Created by Robssuttie123</p>
-    <p>
-      <a href="/privacy" style="color: white; text-decoration: underline;">Privacy & Terms of Service</a>
-    </p>
-    <div class="kofi-button-container">
-      <a href="https://streamelements.com/robssuttie123/tip" target="_blank" rel="noopener noreferrer">
-        🎁 Support Hosting and Development
-      </a>
-    </div>
-  </footer>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark');</script>
+
+  <div class="wrap fit">
+    <header class="top">
+      <a class="brand" href="/">The Simple Giveaway</a>
+      <label class="toggle-switch" title="Dark mode">
+        <input type="checkbox" id="darkModeSwitch" aria-label="Dark mode">
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <main>
+      <div class="hero">
+        <div>
+          <h1>Run a Twitch giveaway with one chat command.</h1>
+          <p class="lead">Log in with Twitch, add the overlay to OBS and your viewers enter by typing your command. Pick one winner, or up to ten, with a click.</p>
+          <div class="cta-row">
+            <% if (user) { %>
+              <a class="btn btn-primary" href="/dashboard">Open your dashboard</a>
+            <% } else { %>
+              <a class="btn btn-primary" href="/auth/twitch/">Log in with Twitch</a>
+            <% } %>
+            <a class="btn btn-ghost" href="/setup">How to set up</a>
+          </div>
+          <p class="fine">Free to use. We never ask for your email.</p>
+        </div>
+
+        <div class="demo" id="demo" role="img" aria-label="Animated example: viewers type !giveaway in chat, their names appear on the stream overlay, the streamer clicks Pick Winner, and a winner is announced with confetti.">
+          <div class="stage" id="stage">
+            <div class="ov">
+              <div class="ov-brand">Running on <b>TheSimpleGiveaway.com</b></div>
+              <div class="ov-count">!giveaway<span>—</span>Entries: <b id="dCount">0</b></div>
+              <div class="ov-line"></div>
+              <div class="chips" id="dChips"></div>
+            </div>
+            <div class="win" id="dWin"><div class="t">🎉 Winner 🎉</div><div class="n" id="dWinName"></div></div>
+            <canvas id="conf"></canvas>
+            <div class="live"><i></i>LIVE</div>
+          </div>
+          <aside class="chat"><h3>Stream chat</h3><div class="msgs" id="dMsgs"></div></aside>
+          <div class="dash">
+            <span>Your dashboard</span><span>Entries: <b id="dDash">0</b></span><span class="sp"></span>
+            <button class="fake" id="bRestart" tabindex="-1" aria-hidden="true">Restart Giveaway</button>
+            <button class="fake go" id="bPick" tabindex="-1" aria-hidden="true">Pick Winner(s)</button>
+          </div>
+        </div>
+      </div>
+
+
+
+    </main>
+
+    <footer class="home-foot">
+      <p>Created by Robssuttie123</p>
+      <p><a href="/privacy">Privacy &amp; Terms of Service</a></p>
+      <div class="kofi-button-container">
+        <a href="https://streamelements.com/robssuttie123/tip" target="_blank" rel="noopener noreferrer">🎁 Support Hosting and Development</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // dark mode (same key as the dashboard)
+    const sw = document.getElementById('darkModeSwitch');
+    sw.checked = document.body.classList.contains('dark');
+    sw.addEventListener('change', () => {
+      document.body.classList.toggle('dark', sw.checked);
+      localStorage.setItem('darkMode', sw.checked ? 'true' : 'false');
+    });
+
+    // animated demo
+    (function () {
+      const $ = id => document.getElementById(id);
+      const chips = $('dChips'), msgs = $('dMsgs'), win = $('dWin'), winName = $('dWinName');
+      const names = ['pixelpenguin','mossy_dave','lunaFox','tiltedtoast','Nova_99','bramble','cosmic_kiwi','hazeMaze','ottertrail','quillbert','neonmoth','jellybean_j'];
+      const chatter = [['sleepyfern','good luck everyone!'],['grumbo','what are we winning?'],['kt_plays','first time here 👋'],['mr_waffles','LETS GOOO']];
+      let run = 0, count = 0, visible = false;
+      const stop = new Error('stop');
+      const sleep = (ms, id) => new Promise((res, rej) => setTimeout(() => id === run ? res() : rej(stop), ms));
+
+      function say(user, text, cmd) {
+        const d = document.createElement('div');
+        d.className = 'msg' + (cmd ? ' cmd' : '');
+        const b = document.createElement('b'); b.textContent = user;
+        const s = document.createElement('span'); s.textContent = text;
+        d.append(b, s); msgs.appendChild(d);
+        while (msgs.children.length > 7) msgs.firstChild.remove();
+      }
+      function addChip(n) {
+        const c = document.createElement('span'); c.className = 'chip'; c.textContent = n; chips.appendChild(c);
+        count++; $('dCount').textContent = count; $('dDash').textContent = count;
+      }
+      function reset() {
+        chips.innerHTML = ''; $('stage').classList.remove('won'); msgs.innerHTML = ''; count = 0;
+        $('dCount').textContent = 0; $('dDash').textContent = 0;
+        win.classList.remove('show'); clearConfetti();
+      }
+      async function press(btn, id) { btn.classList.add('press'); await sleep(260, id); btn.classList.remove('press'); }
+
+      async function cycle(id) {
+        reset(); await sleep(900, id);
+        for (let i = 0; i < names.length; i++) {
+          if (i % 3 === 1) { const c = chatter[(i / 3) | 0]; say(c[0], c[1]); await sleep(550, id); }
+          say(names[i], '!giveaway', true); await sleep(260, id);
+          addChip(names[i]); await sleep(520 + Math.random() * 280, id);
+        }
+        await sleep(1100, id);
+        await press($('bPick'), id);
+        const pick = 5;
+        $('stage').classList.add('won');
+        chips.innerHTML = ''; winName.textContent = names[pick]; win.classList.add('show'); confetti();
+        await sleep(3800, id);
+        await press($('bRestart'), id);
+      }
+      async function loop() {
+        const id = ++run;
+        try { while (true) await cycle(id); } catch (e) { if (e !== stop) throw e; }
+      }
+
+      // confetti
+      const cv = $('conf'), cx = cv.getContext('2d'); let parts = [], raf;
+      function clearConfetti() { cancelAnimationFrame(raf); parts = []; cx.clearRect(0, 0, cv.width, cv.height); }
+      function confetti() {
+        const r = $('stage').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+        cv.width = r.width * dpr; cv.height = r.height * dpr;
+        const cols = ['#ffd700','#2ecc71','#4facfe','#d77aff','#ffffff'];
+        parts = Array.from({ length: 90 }, () => ({ x: cv.width / 2, y: cv.height * .55, vx: (Math.random() - .5) * 14 * dpr, vy: (-Math.random() * 11 - 3) * dpr, s: (3 + Math.random() * 4) * dpr, c: cols[(Math.random() * cols.length) | 0], r: Math.random() * 6 }));
+        let f = 0;
+        (function tick() {
+          cx.clearRect(0, 0, cv.width, cv.height);
+          parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .35 * dpr; p.vx *= .99; p.r += .2; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); cx.restore(); });
+          if (++f < 150) raf = requestAnimationFrame(tick); else cx.clearRect(0, 0, cv.width, cv.height);
+        })();
+      }
+
+      // reduced motion: show the finished state, no loop
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        names.forEach(addChip); chips.innerHTML = ''; $('stage').classList.add('won'); winName.textContent = names[5]; win.classList.add('show');
+        say('pixelpenguin', '!giveaway', true); say('lunaFox', '!giveaway', true);
+        return;
+      }
+      // only run while on screen
+      new IntersectionObserver(es => {
+        const v = es[0].isIntersecting;
+        if (v && !visible) loop(); else if (!v && visible) { run++; }
+        visible = v;
+      }, { threshold: .25 }).observe($('demo'));
+    })();
+  </script>
 </body>
 </html>

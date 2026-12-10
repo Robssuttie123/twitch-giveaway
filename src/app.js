@@ -66,6 +66,10 @@ app.use('/', authRoutes);
 app.use('/', dashboardRoutes);
 app.use('/', adminRoutes);
 
+app.get('/setup', (req, res) => {
+  res.render('setup', { user: req.user });
+});
+
 app.get('/', (req, res) => {
   res.render('home', { user: req.user });
 });

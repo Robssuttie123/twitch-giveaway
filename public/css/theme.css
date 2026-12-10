@@ -1,0 +1,41 @@
+/* Shared theme: same palette as dashboard/instructions/admin. Dark mode = body.dark (localStorage "darkMode") */
+:root{
+  --g1:#4facfe; --g2:#8e44ad;
+  --dg1:#2c3e50; --dg2:#000000;
+  --text:#ffffff; --text-dark:#f0f0f0;
+  --panel:rgba(255,255,255,.10); --panel-dark:rgba(255,255,255,.05);
+  --btn:#3498db; --btn-hover:#2980b9; --btn-dark:#333333; --btn-dark-hover:#444444;
+  --green:#2ecc71; --gold:#ffd700; --glow:#a64ff0;
+}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;min-height:100vh;font-family:'Montserrat',sans-serif;color:var(--text);
+  background:linear-gradient(135deg,var(--g1),var(--g2)) fixed;transition:background .5s,color .3s}
+body.dark{background:linear-gradient(135deg,var(--dg1),var(--dg2)) fixed;color:var(--text-dark)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+
+.toggle-switch{position:relative;display:inline-block;width:50px;height:24px}
+.toggle-switch input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.slider{position:absolute;inset:0;background:#ccc;transition:.4s;border-radius:24px}
+.slider:before{content:"☀️";position:absolute;height:18px;width:18px;left:4px;bottom:3px;display:flex;align-items:center;justify-content:center;font-size:12px;background:#fff;border-radius:50%;transition:transform .4s}
+input:checked + .slider{background:var(--green)}
+input:checked + .slider:before{transform:translateX(26px);content:"🌙"}
+input:focus-visible + .slider{outline:3px solid var(--gold);outline-offset:3px}
+
+.kofi-button-container{position:fixed;bottom:1em;right:1em;z-index:1000}
+.kofi-button-container a{display:inline-block;padding:.3em .8em;font-size:.85em;border-radius:6px;background:var(--btn);color:#fff;text-decoration:none;transition:background-color .3s}
+.kofi-button-container a:hover{background:var(--btn-hover)}
+body.dark .kofi-button-container a{background:var(--btn-dark);color:var(--text-dark)}
+body.dark .kofi-button-container a:hover{background:var(--btn-dark-hover)}
+
+.wrap{width:100%;max-width:1180px;margin:0 auto;padding:0 1.5rem}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:1.2rem 0}
+.brand{font-weight:800;font-size:1.05rem;text-decoration:none;letter-spacing:.01em}
+.btn{display:inline-block;padding:.85em 1.8em;border-radius:10px;font-weight:700;font-size:1.05rem;text-decoration:none;box-shadow:0 4px 8px rgba(0,0,0,.2);transition:transform .15s,background-color .3s}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:#fff;color:#5b2c83}
+body.dark .btn-primary{background:var(--text-dark);color:#111}
+.btn-ghost{background:var(--panel);box-shadow:none}
+body.dark .btn-ghost{background:var(--panel-dark)}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}

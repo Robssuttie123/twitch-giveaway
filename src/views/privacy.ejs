@@ -6,71 +6,31 @@
   <title>Privacy and Terms of Service</title>
   <meta name="description" content="Privacy policy and terms of service for The Simple Giveaway, a free Twitch giveaway tool.">
   <link rel="canonical" href="https://thesimplegiveaway.com/privacy">
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
   <style>
-    body {
-      margin: 0;
-      font-family: 'Montserrat', sans-serif;
-      background: linear-gradient(135deg, #4facfe, #8e44ec);
-      color: white;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      align-items: center;
-      text-align: left;
-      padding: 3em 1.5em;
-    }
-
-    h1 {
-      font-size: 2.6em;
-      margin-bottom: 0.5em;
-      text-align: center;
-    }
-
-    section {
-      max-width: 900px;
-      margin-bottom: 2em;
-    }
-
-    h2 {
-      margin-top: 1.5em;
-      font-size: 1.5em;
-      color: #ffeaa7;
-    }
-
-    p {
-      line-height: 1.6;
-      font-size: 1.05em;
-      margin-bottom: 1em;
-    }
-
-    a.back-link {
-      margin-top: 2em;
-      display: inline-block;
-      text-decoration: none;
-      color: #fff;
-      background-color: #3498db;
-      padding: 0.6em 1.5em;
-      border-radius: 8px;
-      font-weight: bold;
-      transition: background-color 0.3s ease;
-    }
-
-    a.back-link:hover {
-      background-color: #2980b9;
-    }
-
-    footer {
-      margin-top: auto;
-      padding: 2em 1em 1em;
-      font-size: 0.9em;
-      opacity: 0.7;
-      text-align: center;
-    }
+    body{display:flex;flex-direction:column;align-items:center;padding:1.2rem 1.5rem 3rem;text-align:left}
+    .bar{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center}
+    .bar a{font-weight:800;text-decoration:none}
+    h1{font-size:2.6em;margin:.8em 0 .5em;text-align:center;text-shadow:1px 1px 4px rgba(0,0,0,.25)}
+    section{max-width:900px;width:100%;margin-bottom:2em;padding:1em 1.6em;background:var(--panel);border-radius:12px}
+    body.dark section{background:var(--panel-dark)}
+    h2{margin-top:1.5em;font-size:1.5em;color:#ffeaa7}
+    p,li{line-height:1.6;font-size:1.05em}
+    p{margin-bottom:1em}
+    a.back-link{margin-top:1em;display:inline-block;text-decoration:none;color:#fff;background:var(--btn);padding:.6em 1.5em;border-radius:8px;font-weight:bold;transition:background-color .3s}
+    a.back-link:hover{background:var(--btn-hover)}
+    body.dark a.back-link{background:var(--btn-dark);color:var(--text-dark)}
+    body.dark a.back-link:hover{background:var(--btn-dark-hover)}
+    footer{margin-top:auto;padding:2em 1em 1em;font-size:.9em;opacity:.8;text-align:center}
   </style>
 </head>
 <body>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark');</script>
+  <div class="bar">
+    <a href="/">The Simple Giveaway</a>
+    <label class="toggle-switch" title="Dark mode"><input type="checkbox" id="darkModeSwitch" aria-label="Dark mode"><span class="slider"></span></label>
+  </div>
   <h1>Privacy and Terms of Service</h1>
 
   <section>
@@ -136,5 +96,13 @@
   <a class="back-link" href="/">Back to Home</a>
 
   <footer>© <%= new Date().getFullYear() %> Robssuttie123 — All Rights Reserved</footer>
+  <script>
+    const sw = document.getElementById('darkModeSwitch');
+    sw.checked = document.body.classList.contains('dark');
+    sw.addEventListener('change', () => {
+      document.body.classList.toggle('dark', sw.checked);
+      localStorage.setItem('darkMode', sw.checked ? 'true' : 'false');
+    });
+  </script>
 </body>
 </html>
