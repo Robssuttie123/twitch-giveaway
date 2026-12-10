@@ -2,54 +2,17 @@ let io = null;
 
 function initIO(server) {
   const { Server } = require('socket.io');
+  const { isValidOverlayId } = require('./utils/crypto');
+
   io = new Server(server);
 
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
-
-  const { decrypt } = require('./utils/crypto'); // Make sure you have this
-
   io.on('connection', (socket) => {
-    console.log('🟢 New socket connected');
-
+    // The room name is the encrypted overlay ID. Only genuine IDs may join, so
+    // random strings can't create rooms. (The ID itself is never logged.)
     socket.on('joinRoom', (roomId) => {
+      if (typeof roomId !== 'string' || roomId.length < 8 || roomId.length > 200) return;
+      if (!isValidOverlayId(roomId)) return;
       socket.join(roomId);
-      console.log('🟣 Socket joined room', roomId);
-    });
-
-    socket.on('requestCurrentEntries', async (encryptedTwitchId) => {
-      try {
-        const twitchId = decrypt(encryptedTwitchId);
-
-        const user = await prisma.user.findUnique({
-          where: { twitchId }
-        });
-
-        if (!user) {
-          console.warn('⚠️ User not found for Twitch ID:', twitchId);
-          return socket.emit('currentEntries', []);
-        }
-
-        const latestGiveaway = await prisma.giveaway.findFirst({
-          where: { userId: user.id },
-          orderBy: { createdAt: 'desc' },
-          include: { entries: true }
-        });
-
-        if (latestGiveaway && latestGiveaway.entries) {
-          const usernames = latestGiveaway.entries.map(e => e.username);
-          socket.emit('currentEntries', usernames);
-        } else {
-          socket.emit('currentEntries', []);
-        }
-      } catch (err) {
-        console.error('❌ Error fetching current entries:', err);
-        socket.emit('currentEntries', []);
-      }
-    });
-
-    socket.on('disconnect', () => {
-      console.log('🔴 Socket disconnected');
     });
   });
 

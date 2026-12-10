@@ -2,8 +2,8 @@ const express = require('express');
 const router = express.Router();
 const postLimiter = require('../middleware/ratelimit');
 const { ensureAuthenticated } = require('../middleware/authMiddleware');
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../db');
+const asyncHandler = require('../utils/asyncHandler');
 const { getIO } = require('../socket');
 const { sampleSize } = require('lodash');
 const { startChatListenerForStreamer, stopChatListenerForStreamer, lockGiveaway, unlockGiveaway } = require('../chatBot');
@@ -15,12 +15,17 @@ router.get('/instructions', (req, res) => {
 });
 
 // GET /dashboard
-router.get('/dashboard', ensureAuthenticated, async (req, res) => {
+router.get('/dashboard', ensureAuthenticated, asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { twitchId: req.user.twitchId }
   });
 
   if (!user) return res.redirect('/auth/twitch');
+
+  // After a deploy/restart the chat listener is gone until someone logs in again.
+  // Opening the dashboard brings it back (no-op if it is already connected).
+  startChatListenerForStreamer(user.username, user.twitchId)
+    .catch(err => console.error('❌ Could not start chat listener:', err.message || err));
 
   const latestGiveaway = await prisma.giveaway.findFirst({
     where: { userId: user.id },
@@ -50,10 +55,10 @@ router.get('/dashboard', ensureAuthenticated, async (req, res) => {
     encryptedTwitchId,
     isAdmin
   });
-});
+}));
 
 // POST /dashboard/command
-router.post('/dashboard/command', postLimiter, async (req, res) => {
+router.post('/dashboard/command', ensureAuthenticated, postLimiter, asyncHandler(async (req, res) => {
   const userId = req.user.id;
   const twitchId = req.user.twitchId;
   const command = req.body.command?.trim();
@@ -102,10 +107,10 @@ router.post('/dashboard/command', postLimiter, async (req, res) => {
     console.error("❌ Failed to set command:", err);
     res.redirect('/dashboard');
   }
-});
+}));
 
 // POST /dashboard/restart
-router.post('/dashboard/restart', postLimiter, async (req, res) => {
+router.post('/dashboard/restart', ensureAuthenticated, postLimiter, asyncHandler(async (req, res) => {
   const { twitchId, username, id: userId } = req.user;
 
   try {
@@ -162,10 +167,10 @@ router.post('/dashboard/restart', postLimiter, async (req, res) => {
     console.error("❌ Failed to restart giveaway:", err);
     res.redirect('/dashboard');
   }
-});
+}));
 
 // POST /dashboard/kick/:username
-router.post('/dashboard/kick/:username', ensureAuthenticated, async (req, res) => {
+router.post('/dashboard/kick/:username', ensureAuthenticated, asyncHandler(async (req, res) => {
   const { username } = req.params;
   const { id: userId, twitchId } = req.user;
 
@@ -218,14 +223,14 @@ router.post('/dashboard/kick/:username', ensureAuthenticated, async (req, res) =
     console.error("❌ Failed to kick user:", err);
     res.redirect('/dashboard');
   }
-});
+}));
 
 // POST /dashboard/pick-winners
-router.post('/dashboard/pick-winners', postLimiter, async (req, res) => {
+router.post('/dashboard/pick-winners', ensureAuthenticated, postLimiter, asyncHandler(async (req, res) => {
   const { twitchId, id: userId } = req.user;
   const numRaw = req.body.numWinners;
   const numWinners = Number.isInteger(Number(numRaw)) && Number(numRaw) > 0
-    ? Number(numRaw)
+    ? Math.min(Number(numRaw), 10) // the dashboard offers 1-10
     : 1;
 
   try {
@@ -268,20 +273,6 @@ router.post('/dashboard/pick-winners', postLimiter, async (req, res) => {
     req.session.warning = "Something went wrong when picking winners.";
     res.redirect('/dashboard');
   }
-});
-
-// POST /logout — also unlock
-router.post('/logout', ensureAuthenticated, async (req, res) => {
-  try {
-    const userId = req.user.id;
-    unlockGiveaway(userId);
-    req.logout(() => {
-      res.redirect('/');
-    });
-  } catch (err) {
-    console.error("❌ Failed to log out:", err);
-    res.redirect('/dashboard');
-  }
-});
+}));
 
 module.exports = router;

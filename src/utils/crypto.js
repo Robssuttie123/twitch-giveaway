@@ -30,4 +30,17 @@ function decrypt(encryptedUrlSafe) {
   }
 }
 
-module.exports = { encrypt, decrypt };
+// True if the string is a genuine overlay ID (decrypts cleanly). Never logs.
+function isValidOverlayId(encryptedUrlSafe) {
+  try {
+    const base64 = encryptedUrlSafe.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + (4 - (base64.length % 4)) % 4, '=');
+    const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, IV);
+    const out = decipher.update(padded, 'base64', 'utf8') + decipher.final('utf8');
+    return out.length > 0;
+  } catch (err) {
+    return false;
+  }
+}
+
+module.exports = { encrypt, decrypt, isValidOverlayId };

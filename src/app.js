@@ -13,6 +13,10 @@ const adminRoutes = require('./routes/admin');
 const app = express();
 app.set('trust proxy', 1);
 
+// Health check for Render. Must come before the HTTPS redirect (Render's checks
+// arrive over plain HTTP) and before sessions, so it never touches the database.
+app.get('/healthz', (req, res) => res.status(200).send('ok'));
+
 app.use(express.static(path.join(__dirname, '../public')));
 
 // Redirect HTTP and www to https://thesimplegiveaway.com
@@ -51,6 +55,8 @@ app.use(session({
   saveUninitialized: false,
   cookie: {
     secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    sameSite: 'lax', // other sites can't submit forms to your dashboard with the streamer's cookie
     maxAge: 1000 * 60 * 60 * 24 * 7 // 1 week
   }
 }));
@@ -74,19 +80,11 @@ app.get('/', (req, res) => {
   res.render('home', { user: req.user });
 });
 
-app.post('/logout', (req, res, next) => {
-  req.logout((err) => {
-    if (err) return next(err);
-    res.clearCookie('connect.sid');
-    req.session.destroy(() => {
-      res.redirect('/');
-    });
-  });
-});
-
 app.use((err, req, res, next) => {
   console.error("❌ Unhandled error:", err);
-  res.status(500).send('<h1>Internal Server Error</h1><pre>' + err.stack + '</pre>');
+  if (res.headersSent) return next(err);
+  // Details stay in the server logs; visitors only see a generic message.
+  res.status(500).send('<h1>Something went wrong</h1><p>Please try again in a moment.</p><p><a href="/">Back to home</a></p>');
 });
 
 // ✅ Start server with side effects (HTTP + Socket.IO)

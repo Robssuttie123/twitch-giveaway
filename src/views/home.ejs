@@ -226,8 +226,7 @@
         const pick = 5;
         $('stage').classList.add('won');
         chips.innerHTML = ''; winName.textContent = names[pick]; win.classList.add('show'); confetti();
-        await sleep(3800, id);
-        await press($('bRestart'), id);
+        await sleep(4200, id); // then the demo loops back to the start
       }
       async function loop() {
         const id = ++run;

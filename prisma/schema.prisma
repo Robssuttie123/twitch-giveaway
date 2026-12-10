@@ -14,7 +14,7 @@ model User {
   command      String
   accessToken  String
   refreshToken String
-  lastLoginAt  DateTime   @updatedAt
+  lastLoginAt  DateTime   // set explicitly on login (no longer bumped by every row update)
   giveaways    Giveaway[]
   createdAt    DateTime   @default(now())
 }
@@ -25,7 +25,7 @@ model Giveaway {
   command     String
   isActive    Boolean      @default(true)
   userId      String
-  user        User         @relation(fields: [userId], references: [id])
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   entries     Entry[]
   kickedUsers KickedUser[]
   createdAt   DateTime     @default(now())
@@ -36,7 +36,7 @@ model Entry {
   twitchId   String
   username   String
   giveawayId Int // FK to Giveaway.id (INT)
-  giveaway   Giveaway @relation(fields: [giveawayId], references: [id])
+  giveaway   Giveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
 
   @@unique([giveawayId, username])
 }
@@ -46,7 +46,7 @@ model KickedUser {
   giveawayId Int
   username   String
 
-  giveaway Giveaway @relation(fields: [giveawayId], references: [id])
+  giveaway Giveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
 
   @@unique([giveawayId, username])
 }

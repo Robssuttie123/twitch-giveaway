@@ -3,6 +3,9 @@ const rateLimit = require('express-rate-limit');
 const postLimiter = rateLimit({
   windowMs: 10 * 1000,
   max: 5,
+  // Count per logged-in streamer, not per IP address, so streamers sharing an IP
+  // (mobile networks, shared houses/offices) don't use up each other's limit.
+  keyGenerator: (req) => (req.user && req.user.id ? `user:${req.user.id}` : req.ip),
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
