@@ -223,7 +223,11 @@
     let entriesPerPage = 40;
     let pageSeconds = 10;
     let currentPage = 0;
-    let pageInterval;
+    let pageInterval = null;
+    let winnersShowing = false;
+    // What is on screen right now, so a new entry can be added without rebuilding (and re-animating) the whole page.
+    let renderedPage = -1;
+    let renderedNames = [];
 
     // ---------- look & feel ----------
     let style = OverlayStyle.sanitize(<%- JSON.stringify(style).replace(/</g, '\\u003c') %>);
@@ -254,7 +258,7 @@
       if (style.perPage !== entriesPerPage || style.pageSeconds !== pageSeconds) {
         entriesPerPage = style.perPage;
         pageSeconds = style.pageSeconds;
-        startAutoPaging();
+        updatePaging({ restartTimer: true, rebuild: true });
       }
     }
 
@@ -265,18 +269,32 @@
     }
 
     // ---------- entries ----------
-    function renderPage(pageIndex) {
-      userList.innerHTML = '';
+    function addChip(name) {
+      const span = document.createElement('span');
+      span.className = 'user';
+      span.textContent = name;
+      userList.appendChild(span);
+    }
+
+    // Shows one page. If that page is already on screen and the names shown are still the first
+    // names of it, only the NEW names are added: nothing else is rebuilt or re-animated.
+    function renderPage(pageIndex, forceRebuild) {
       const start = pageIndex * entriesPerPage;
       const end = start + entriesPerPage;
       const pageEntries = entries.slice(start, end);
 
-      pageEntries.forEach(name => {
-        const span = document.createElement('span');
-        span.className = 'user';
-        span.textContent = name;
-        userList.appendChild(span);
-      });
+      const canAppend = !forceRebuild && renderedPage === pageIndex &&
+        renderedNames.length <= pageEntries.length &&
+        renderedNames.every(function (n, i) { return n === pageEntries[i]; });
+
+      if (canAppend) {
+        for (let i = renderedNames.length; i < pageEntries.length; i++) addChip(pageEntries[i]);
+      } else {
+        userList.innerHTML = '';
+        pageEntries.forEach(addChip);
+      }
+      renderedPage = pageIndex;
+      renderedNames = pageEntries;
 
       entryCount.innerHTML = `
         <span id="commandText">${commandText.textContent}</span>
@@ -293,25 +311,47 @@
       }
     }
 
-    function startAutoPaging() {
+    function pageCount() { return Math.max(1, Math.ceil(entries.length / entriesPerPage)); }
+
+    function stopTimer() {
       if (pageInterval) clearInterval(pageInterval);
-      const totalPages = Math.ceil(entries.length / entriesPerPage);
+      pageInterval = null;
+    }
 
-      if (entries.length <= entriesPerPage || totalPages <= 1) {
-        renderPage(0);
-        return;
+    // Brings the screen up to date WITHOUT jumping back to page 1: stays on the page being shown,
+    // keeps the flip timer running, and only adds what is new. Used whenever the entries change.
+    //   restartTimer: start the flip timer again from now (only needed if the flip speed changed)
+    //   rebuild:      redraw the page from scratch (only needed if the page size changed)
+    function updatePaging(opts) {
+      opts = opts || {};
+      if (winnersShowing) return; // the winners are on screen: the list is brought up to date when they're hidden
+
+      const totalPages = pageCount();
+      if (currentPage >= totalPages) currentPage = totalPages - 1; // e.g. the list got shorter
+      if (currentPage < 0) currentPage = 0;
+      renderPage(currentPage, !!opts.rebuild);
+
+      if (totalPages <= 1) { stopTimer(); return; }
+      if (opts.restartTimer) stopTimer();
+      if (!pageInterval) {
+        pageInterval = setInterval(function () {
+          const tp = pageCount(); // counted fresh each time: pages may have been added since the timer started
+          if (tp <= 1) { stopTimer(); currentPage = 0; renderPage(0); return; }
+          currentPage = (currentPage + 1) % tp;
+          renderPage(currentPage);
+        }, pageSeconds * 1000);
       }
+    }
 
+    // A fresh start on page 1 (new giveaway, or the overlay just opened).
+    function startAutoPaging() {
+      stopTimer();
       currentPage = 0;
-      renderPage(currentPage);
-
-      pageInterval = setInterval(() => {
-        currentPage = (currentPage + 1) % totalPages;
-        renderPage(currentPage);
-      }, pageSeconds * 1000);
+      updatePaging({ rebuild: true });
     }
 
     function hideWinners() {
+      winnersShowing = false;
       userList.style.display = '';
       winnerBanner.style.display = 'none';
       winnerTitle.textContent = '';
@@ -319,7 +359,9 @@
     }
 
     function showWinners(winners) {
-      if (pageInterval) clearInterval(pageInterval);
+      winnersShowing = true;
+      stopTimer();
+      renderedPage = -1; renderedNames = [];
       userList.innerHTML = '';
       entryCount.textContent = '';
       pageIndicator.style.display = 'none';
@@ -355,7 +397,7 @@
       });
     }
 
-    function refetchOverlayData() {
+    function refetchOverlayData(goToFirstPage) {
       fetch(`/api/overlay/${encryptedId}/entries`)
         .then(res => res.json())
         .then(data => {
@@ -365,7 +407,8 @@
           }
           setEntries(data.entries);
           hideWinners();
-          startAutoPaging();
+          if (goToFirstPage || renderedPage === -1) startAutoPaging();
+          else updatePaging(); // keeps the page on screen; only differences are redrawn
         });
     }
 
@@ -384,11 +427,11 @@
         if (seen.has(name)) return;
         seen.add(name);
         entries.push(name);
-        startAutoPaging();
+        updatePaging(); // stays on the page being shown; only the new name is added
       });
 
       socket.on('giveawayReset', () => {
-        refetchOverlayData();
+        refetchOverlayData(true);
       });
 
       socket.on('forceResync', () => {
@@ -402,7 +445,7 @@
       socket.on('entriesSynced', (data) => {
         if (Array.isArray(data.entries)) {
           setEntries(data.entries);
-          startAutoPaging();
+          updatePaging();
         }
       });
 
