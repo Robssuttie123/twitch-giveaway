@@ -15,6 +15,7 @@ model User {
   accessToken  String
   refreshToken String
   lastLoginAt  DateTime   // set explicitly on login (no longer bumped by every row update)
+  overlayStyle Json?      // the streamer's overlay look; only the settings they changed (see public/js/overlayStyle.js)
   giveaways    Giveaway[]
   createdAt    DateTime   @default(now())
 }

@@ -1,16 +1,20 @@
 <!DOCTYPE html>
-<html>
+<html data-pos="<%= attrs['data-pos'] %>" data-align="<%= attrs['data-align'] %>" style="<%= cssText %>"<% if (preview) { %> class="preview backdrop-dark<%= still ? ' still' : '' %>"<% } %>>
 <head>
   <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow">
   <title>Giveaway Overlay</title>
+  <% if (fontUrl) { %><link id="fontLink" rel="stylesheet" href="<%= fontUrl %>"><% } %>
   <style>
+    /* Everything the streamer can change is a CSS variable (--font, --text, --div ...),
+       set from their saved style by the server and updated live by the script below. */
     body {
       margin: 0;
-      background: white;
-      font-family: 'Montserrat', sans-serif;
-      color: white;
-      font-size: 2.5em;
+      background: transparent;
+      font-family: var(--font);
+      font-synthesis: var(--font-synth);
+      color: var(--text);
+      font-size: calc(2.5em * var(--scale));
       width: 1920px;
       height: 1080px;
       overflow: hidden;
@@ -19,15 +23,34 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      padding-top: 2em;
+      padding: 80px 0;
       box-sizing: border-box;
       position: relative;
+    }
+
+    /* Position + alignment */
+    html[data-pos="middle"] body { justify-content: center; }
+    html[data-pos="bottom"] body { justify-content: flex-end; }
+    html[data-align="left"] body { align-items: flex-start; text-align: left; padding-left: 80px; }
+    html[data-align="right"] body { align-items: flex-end; text-align: right; padding-right: 80px; }
+    html[data-align="left"] .user-list { justify-content: flex-start; }
+    html[data-align="right"] .user-list { justify-content: flex-end; }
+
+    /* Background lives on its own layer (not on <body>) because OBS's default
+       Custom CSS forces body's background colour to transparent. */
+    #bg {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--bg);
+      opacity: var(--bg-opacity);
     }
 
     .entry-count {
       font-weight: bold;
       margin-bottom: 0.3em;
-      text-shadow: 0 0 6px rgba(0,0,0,0.6);
+      text-shadow: var(--tshadow);
     }
 
     .divider-dot {
@@ -38,21 +61,18 @@
 
     .divider {
       width: 60%;
-      height: 4px;
-      background: linear-gradient(90deg, #a64ff0, #d77aff, #a64ff0);
-      border-radius: 2px;
+      height: var(--div-h);
+      background: linear-gradient(90deg, var(--div), var(--div-light), var(--div));
+      border-radius: 999px;
       margin-bottom: 1em;
-      box-shadow: 0 0 10px #a64ff0, 0 0 20px #a64ff0;
-      animation: pulse 2s infinite ease-in-out;
+      box-shadow: var(--div-shadow);
+      animation: var(--div-anim);
+      flex-shrink: 0;
     }
 
     @keyframes pulse {
-      0%, 100% {
-        box-shadow: 0 0 10px #a64ff0, 0 0 20px #a64ff0;
-      }
-      50% {
-        box-shadow: 0 0 15px #d77aff, 0 0 30px #d77aff;
-      }
+      0%, 100% { box-shadow: 0 0 10px var(--div), 0 0 20px var(--div); }
+      50%      { box-shadow: 0 0 15px var(--div-light), 0 0 30px var(--div-light); }
     }
 
     .user-list {
@@ -70,44 +90,39 @@
 
     .user {
       display: inline-block;
-      background: rgba(255, 255, 255, 0.15);
-      color: white;
+      background: var(--chip-bg);
+      color: var(--text);
       padding: 0.3em 0.8em;
-      border-radius: 4px;
+      border-radius: var(--chip-radius);
       font-size: 1em;
       font-weight: 600;
       line-height: 1;
       white-space: nowrap;
-      text-shadow: 0 0 5px rgba(0,0,0,0.6);
-      animation: popIn 0.4s ease-out forwards;
+      text-shadow: var(--tshadow);
+      animation: var(--anim) 0.4s ease-out forwards;
       opacity: 0;
       transform: scale(0.8);
       vertical-align: middle;
     }
 
-    @keyframes popIn {
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
+    @keyframes popIn   { from { opacity: 0; transform: scale(0.8); }        to { opacity: 1; transform: scale(1); } }
+    @keyframes fadeIn  { from { opacity: 0; transform: none; }              to { opacity: 1; transform: none; } }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(18px); }  to { opacity: 1; transform: none; } }
+    @keyframes showIn  { from { opacity: 1; transform: none; }              to { opacity: 1; transform: none; } }
 
+    /* Winners take the place of the names list, so they follow the chosen position and alignment. */
     #winnerBanner {
       display: none;
-      position: fixed;
-      top: 30%;
-      left: 50%;
-      transform: translateX(-50%);
-      text-align: center;
-      z-index: 1000;
+      margin-top: 2em;
       pointer-events: none;
     }
 
     #winnerTitle {
-      color: white;
+      color: var(--text);
       font-size: 1.8em;
       font-weight: bold;
       margin-bottom: 0.4em;
+      text-shadow: var(--tshadow);
     }
 
     #winnerList {
@@ -117,23 +132,24 @@
     }
 
     #winnerList li {
-      color: gold;
+      color: var(--winner);
       font-weight: bold;
       margin: 0.2em 0;
+      text-shadow: var(--tshadow);
     }
 
     .page-indicator {
       font-size: 0.6em;
-      color: white;
-      text-shadow: 0 0 6px rgba(0,0,0,0.5);
+      color: var(--text);
+      text-shadow: var(--tshadow);
       margin-top: 0.4em;
     }
 
     .overlay-branding {
       font-size: 0.8em;
-      color: white;
+      color: var(--text);
       margin-bottom: 0.5em;
-      text-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+      text-shadow: var(--tshadow);
     }
 
     .overlay-branding a {
@@ -145,27 +161,54 @@
     .overlay-branding a:hover {
       text-decoration: underline;
     }
+
+    /* ---- Static picture on the dashboard (?preview=1&still=1): everything visible straight away, nothing moves ---- */
+    html.still .user { animation: none !important; opacity: 1 !important; transform: none !important; }
+    html.still, html.still * { cursor: default; }
+
+    /* ---- Dashboard preview frame only (?preview=1): shows what "transparent" means ---- */
+    html.preview { background-size: 40px 40px; background-position: 0 0, 20px 20px; }
+    html.backdrop-dark {
+      background-color: #23232b;
+      background-image: linear-gradient(45deg, #31313b 25%, transparent 25%, transparent 75%, #31313b 75%),
+                        linear-gradient(45deg, #31313b 25%, transparent 25%, transparent 75%, #31313b 75%);
+    }
+    html.backdrop-light {
+      background-color: #e9e9ee;
+      background-image: linear-gradient(45deg, #d6d6de 25%, transparent 25%, transparent 75%, #d6d6de 75%),
+                        linear-gradient(45deg, #d6d6de 25%, transparent 25%, transparent 75%, #d6d6de 75%);
+    }
+    html.backdrop-game {
+      background-image: radial-gradient(ellipse at 20% 30%, #2f6f4f 0%, transparent 55%),
+                        radial-gradient(ellipse at 80% 70%, #7a3b2e 0%, transparent 55%),
+                        linear-gradient(160deg, #1b2a49, #0d1117);
+      background-size: auto;
+      background-position: 0 0;
+    }
   </style>
 </head>
 <body>
-  <div id="winnerBanner">
-    <div id="winnerTitle"></div>
-    <ul id="winnerList"></ul>
-  </div>
+  <div id="bg"></div>
 
   <div class="overlay-branding">Running on <a href="https://thesimplegiveaway.com" target="_blank">TheSimpleGiveaway.com</a></div>
   <div class="entry-count" id="entryCount">
     <span id="commandText"></span><span class="divider-dot">—</span>Entries: 0
   </div>
   <div class="divider"></div>
+  <div id="winnerBanner">
+    <div id="winnerTitle"></div>
+    <ul id="winnerList"></ul>
+  </div>
   <div class="user-list" id="userList"></div>
   <div id="pageIndicator" class="page-indicator"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/overlayStyle.js"></script>
   <script>
-    const socket = io(window.location.origin);
+    const IS_PREVIEW = <%- JSON.stringify(!!preview) %>;
     const encryptedId = '<%= twitchId %>';
+    const socket = (!IS_PREVIEW && typeof io === 'function') ? io(window.location.origin) : null;
 
     const userList = document.getElementById('userList');
     const entryCount = document.getElementById('entryCount');
@@ -177,10 +220,51 @@
 
     const seen = new Set();
     const entries = [];
-    const entriesPerPage = 40;
+    let entriesPerPage = 40;
+    let pageSeconds = 10;
     let currentPage = 0;
     let pageInterval;
 
+    // ---------- look & feel ----------
+    let style = OverlayStyle.sanitize(<%- JSON.stringify(style).replace(/</g, '\\u003c') %>);
+    entriesPerPage = style.perPage;
+    pageSeconds = style.pageSeconds;
+
+    function setFont(url) {
+      let link = document.getElementById('fontLink');
+      if (!url) { if (link) link.remove(); return; }
+      if (!link) {
+        link = document.createElement('link');
+        link.id = 'fontLink';
+        link.rel = 'stylesheet';
+        document.head.appendChild(link);
+      }
+      if (link.getAttribute('href') !== url) link.setAttribute('href', url);
+    }
+
+    function applyStyle(raw) {
+      style = OverlayStyle.sanitize(raw);
+      const root = document.documentElement;
+      const vars = OverlayStyle.toVars(style);
+      Object.keys(vars).forEach(k => root.style.setProperty(k, vars[k]));
+      const attrs = OverlayStyle.toAttrs(style);
+      Object.keys(attrs).forEach(k => root.setAttribute(k, attrs[k]));
+      setFont(OverlayStyle.fontUrl(style));
+
+      if (style.perPage !== entriesPerPage || style.pageSeconds !== pageSeconds) {
+        entriesPerPage = style.perPage;
+        pageSeconds = style.pageSeconds;
+        startAutoPaging();
+      }
+    }
+
+    function fireConfetti() {
+      if (style.confetti === 'off' || typeof confetti !== 'function') return;
+      const colors = OverlayStyle.confettiColors(style);
+      confetti(Object.assign({ particleCount: 180, spread: 100, origin: { y: 0.6 } }, colors ? { colors } : {}));
+    }
+
+    // ---------- entries ----------
     function renderPage(pageIndex) {
       userList.innerHTML = '';
       const start = pageIndex * entriesPerPage;
@@ -224,30 +308,63 @@
       pageInterval = setInterval(() => {
         currentPage = (currentPage + 1) % totalPages;
         renderPage(currentPage);
-      }, 10000);
+      }, pageSeconds * 1000);
+    }
+
+    function hideWinners() {
+      userList.style.display = '';
+      winnerBanner.style.display = 'none';
+      winnerTitle.textContent = '';
+      winnerList.innerHTML = '';
+    }
+
+    function showWinners(winners) {
+      if (pageInterval) clearInterval(pageInterval);
+      userList.innerHTML = '';
+      entryCount.textContent = '';
+      pageIndicator.style.display = 'none';
+
+      winnerTitle.textContent = winners.length === 1 ? '🎉 Winner 🎉' : '🎉 Winners 🎉';
+      winnerList.innerHTML = '';
+
+      const winnerCount = winners.length;
+      let fontSize = '1.4em';
+      if (winnerCount >= 7 && winnerCount <= 8) fontSize = '1.2em';
+      if (winnerCount >= 9) fontSize = '1.0em';
+
+      winners.forEach(winner => {
+        const li = document.createElement('li');
+        li.textContent = winner;
+        li.style.fontSize = fontSize;
+        winnerList.appendChild(li);
+      });
+
+      userList.style.display = 'none';
+      winnerBanner.style.display = 'block';
+      fireConfetti();
+    }
+
+    function setEntries(names) {
+      seen.clear();
+      entries.length = 0;
+      names.forEach(name => {
+        if (!seen.has(name)) {
+          seen.add(name);
+          entries.push(name);
+        }
+      });
     }
 
     function refetchOverlayData() {
       fetch(`/api/overlay/${encryptedId}/entries`)
         .then(res => res.json())
         .then(data => {
-          seen.clear();
-          entries.length = 0;
-
+          if (data.style) applyStyle(data.style); // keeps the look right even if a live update was missed
           if (data.command) {
             commandText.textContent = data.command;
           }
-
-          data.entries.forEach(name => {
-            if (!seen.has(name)) {
-              seen.add(name);
-              entries.push(name);
-            }
-          });
-
-          winnerBanner.style.display = 'none';
-          winnerTitle.textContent = '';
-          winnerList.innerHTML = '';
+          setEntries(data.entries);
+          hideWinners();
           startAutoPaging();
         });
     }
@@ -257,84 +374,91 @@
       refetchOverlayData();
     }
 
-    socket.on('connect', () => {
-      console.log("🔌 Reconnected, rejoining room...");
-      joinOverlayRoom();
-    });
-
-    socket.on('entryUpdate', (data) => {
-      const name = data.entry;
-      if (seen.has(name)) return;
-      seen.add(name);
-      entries.push(name);
-      startAutoPaging();
-    });
-
-    socket.on('giveawayReset', () => {
-      refetchOverlayData();
-    });
-
-    socket.on('forceResync', () => {
-      console.log('🔁 Force re-sync received from server');
-      refetchOverlayData();
-    });
-
-    socket.on('winnersAnnounced', (data) => {
-      if (pageInterval) clearInterval(pageInterval);
-      userList.innerHTML = '';
-      entryCount.textContent = '';
-      pageIndicator.style.display = 'none';
-
-      winnerTitle.textContent = data.winners.length === 1 ? '🎉 Winner 🎉' : '🎉 Winners 🎉';
-      winnerList.innerHTML = '';
-
-      const winnerCount = data.winners.length;
-      let fontSize = '1.4em';
-      if (winnerCount >= 7 && winnerCount <= 8) fontSize = '1.2em';
-      if (winnerCount >= 9) fontSize = '1.0em';
-
-      data.winners.forEach(winner => {
-        const li = document.createElement('li');
-        li.textContent = winner;
-        li.style.fontSize = fontSize;
-        winnerList.appendChild(li);
+    if (socket) {
+      socket.on('connect', () => {
+        joinOverlayRoom();
       });
 
-      winnerBanner.style.display = 'block';
-
-      confetti({
-        particleCount: 180,
-        spread: 100,
-        origin: { y: 0.6 }
-      });
-    });
-
-    socket.on('entriesSynced', (data) => {
-      if (Array.isArray(data.entries)) {
-        seen.clear();
-        entries.length = 0;
-        data.entries.forEach(name => {
-          if (!seen.has(name)) {
-            seen.add(name);
-            entries.push(name);
-          }
-        });
+      socket.on('entryUpdate', (data) => {
+        const name = data.entry;
+        if (seen.has(name)) return;
+        seen.add(name);
+        entries.push(name);
         startAutoPaging();
-      }
-    });
+      });
 
-    socket.on('commandUpdated', (data) => {
-      if (data.command) {
-        commandText.textContent = data.command;
-        entryCount.innerHTML = `
-          <span id="commandText">${data.command}</span>
-          <span class="divider-dot">—</span>
-          Entries: ${entries.length}
-        `;
-      }
-    });
+      socket.on('giveawayReset', () => {
+        refetchOverlayData();
+      });
 
-    joinOverlayRoom();
+      socket.on('forceResync', () => {
+        refetchOverlayData();
+      });
+
+      socket.on('winnersAnnounced', (data) => {
+        showWinners(data.winners);
+      });
+
+      socket.on('entriesSynced', (data) => {
+        if (Array.isArray(data.entries)) {
+          setEntries(data.entries);
+          startAutoPaging();
+        }
+      });
+
+      socket.on('commandUpdated', (data) => {
+        if (data.command) {
+          commandText.textContent = data.command;
+          entryCount.innerHTML = `
+            <span id="commandText">${data.command}</span>
+            <span class="divider-dot">—</span>
+            Entries: ${entries.length}
+          `;
+        }
+      });
+
+      // The streamer changed their look on the dashboard: update straight away, no refresh needed.
+      socket.on('styleUpdated', (data) => {
+        if (data && data.style) applyStyle(data.style);
+      });
+
+      joinOverlayRoom();
+    }
+
+    // ---------- dashboard preview mode ----------
+    if (IS_PREVIEW) {
+      const SAMPLE = ['PixelPanda', 'LunaPlays', 'NightOwl', 'CozyCat', 'TurboTim', 'MapleLeaf', 'DJ_Pickles', 'VioletVibes',
+        'RetroRex', 'AquaFox', 'SunnyDee', 'BoltBoy', 'Marshmallow', 'GlitchGoblin', 'Pineapple_99', 'ChillBear',
+        'StarlightSam', 'QuackAttack', 'NeonNinja', 'FrostyFox', 'ZenPanda', 'HyperHippo', 'CometCat', 'MossyMoose'];
+
+      const showSample = () => {
+        hideWinners();
+        commandText.textContent = '!enter';
+        setEntries(SAMPLE);
+        startAutoPaging();
+        // The dashboard's static picture shows the first page only: no page flipping.
+        if (document.documentElement.classList.contains('still') && pageInterval) { clearInterval(pageInterval); pageInterval = null; }
+      };
+      showSample();
+
+      // Only the dashboard page that embeds this frame may talk to it.
+      window.addEventListener('message', (e) => {
+        if (e.origin !== window.location.origin || e.source !== window.parent) return;
+        const m = e.data || {};
+        if (m.type === 'style') {
+          applyStyle(m.style);
+        } else if (m.type === 'winners') {
+          const n = Math.max(1, Math.min(10, Number(m.count) || 1));
+          showWinners(SAMPLE.slice(3, 3 + n));
+        } else if (m.type === 'entries') {
+          showSample();
+        } else if (m.type === 'backdrop' && ['dark', 'light', 'game'].indexOf(m.value) !== -1) {
+          document.documentElement.className = 'preview backdrop-' + m.value;
+        }
+      });
+
+      if (window.parent !== window) window.parent.postMessage({ type: 'overlay-ready' }, window.location.origin);
+    }
   </script>
 </body>
 </html>

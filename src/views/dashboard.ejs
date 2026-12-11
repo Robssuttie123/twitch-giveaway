@@ -143,10 +143,67 @@
       gap: 1.2em;
     }
 
-    html, body {
-      max-width: 100%;
-      overflow-x: hidden;
-      overflow-y: auto;
+    html { max-width: 100%; overflow-x: hidden; }
+    body { max-width: 100%; overflow-x: clip; }
+
+    /* ---------- overlay picture + Customise button (left of the giveaway controls on wide screens) ---------- */
+    .dash-grid {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0 1.2em;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      gap: 0;
+    }
+    .dash-grid > * { min-width: 0; }
+    .dash-preview {
+      order: 1;
+      width: min(100%, 420px);
+      margin-top: 2em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.9em;
+    }
+    .dash-main { order: 2; width: 100%; }
+    .dash-main .dashboard-content { margin: 2em auto 0; }
+    .dp-frame-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border-radius: 12px;
+      box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.5);
+      background: #23232b;
+    }
+    .dp-frame {
+      position: absolute; top: 0; left: 0;
+      width: 1920px; height: 1080px;
+      border: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+    }
+    .dp-caption { font-size: 0.85em; opacity: 0.85; margin: -0.3em 0 0; }
+    a.dp-button {
+      display: inline-block;
+      padding: 0.5em 1em;
+      font-size: 1em;
+      border-radius: 6px;
+      background-color: #3498db;
+      color: white;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.2s;
+    }
+    a.dp-button:hover, a.dp-button:focus-visible { background-color: #2980b9; }
+    body.dark a.dp-button { background-color: var(--input-bg-dark); color: var(--input-color-dark); }
+    body.dark a.dp-button:hover, body.dark a.dp-button:focus-visible { background-color: #444; }
+
+    @media (min-width: 1100px) {
+      .dash-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 600px) minmax(0, 1fr); align-items: start; }
+      .dash-preview { grid-column: 1; grid-row: 1; justify-self: end; margin-right: 2.5em; }
+      .dash-main { grid-column: 2; grid-row: 1; }
     }
 
     .entries-count {
@@ -320,6 +377,14 @@
 
   <h1>GIVEAWAY DASHBOARD</h1>
 
+  <div class="dash-grid">
+  <aside class="dash-preview" aria-label="Your overlay">
+    <div class="dp-frame-wrap" id="dpWrap">
+      <iframe id="dpFrame" class="dp-frame" src="/overlay/<%= encryptedTwitchId %>?preview=1&still=1" title="How your overlay looks" aria-hidden="true" tabindex="-1" loading="lazy"></iframe>
+    </div>
+    <a class="dp-button" href="/dashboard/customize">Customise Overlay</a>
+  </aside>
+  <div class="dash-main">
   <div class="dashboard-content">
     <div class="entry-list-box">
       <div class="entries-count">Entries: <%= entries.length %></div>
@@ -378,6 +443,8 @@
       </div>
     <% } %>
   </div>
+  </div>
+  </div>
 
     <footer>
       <div style="margin-bottom: 1.5em;">
@@ -414,6 +481,18 @@
     </footer>
 
   <div id="copyToast" class="copy-toast">Overlay URL copied!</div>
+
+  <script>
+    // Scale the 1920x1080 overlay picture down to the box it sits in.
+    (function () {
+      var wrap = document.getElementById('dpWrap'), frame = document.getElementById('dpFrame');
+      if (!wrap || !frame) return;
+      function fit() { var w = wrap.clientWidth; if (w) frame.style.transform = 'scale(' + (w / 1920) + ')'; }
+      fit();
+      window.addEventListener('resize', fit);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+    })();
+  </script>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>

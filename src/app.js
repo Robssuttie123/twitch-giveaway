@@ -38,6 +38,7 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '8kb' })); // overlay style saves
 
 app.use(session({
   store: new pgSession({
@@ -81,8 +82,12 @@ app.get('/', (req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  if (res.headersSent) { console.error("❌ Unhandled error:", err); return next(err); }
+  // A request the server can't use (bad JSON, body too large) is the sender's problem, not a crash.
+  if (err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ ok: false, error: 'Request could not be processed.' });
+  }
   console.error("❌ Unhandled error:", err);
-  if (res.headersSent) return next(err);
   // Details stay in the server logs; visitors only see a generic message.
   res.status(500).send('<h1>Something went wrong</h1><p>Please try again in a moment.</p><p><a href="/">Back to home</a></p>');
 });

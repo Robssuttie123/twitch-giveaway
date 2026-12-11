@@ -8,6 +8,8 @@ const { getIO } = require('../socket');
 const { sampleSize } = require('lodash');
 const { startChatListenerForStreamer, stopChatListenerForStreamer, lockGiveaway, unlockGiveaway, invalidateStreamerCache, markActive } = require('../chatBot');
 const { encrypt } = require('../utils/crypto');
+const styleLimiter = require('../middleware/styleRatelimit');
+const OverlayStyle = require('../../public/js/overlayStyle.js');
 
 // Any dashboard request counts as activity, so an in-use chat listener is never closed as idle.
 router.use((req, res, next) => {
@@ -61,6 +63,43 @@ router.get('/dashboard', ensureAuthenticated, asyncHandler(async (req, res) => {
     encryptedTwitchId,
     isAdmin
   });
+}));
+
+// GET /dashboard/customize - the overlay customiser has its own page
+router.get('/dashboard/customize', ensureAuthenticated, asyncHandler(async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { twitchId: req.user.twitchId } });
+  if (!user) return res.redirect('/auth/twitch');
+
+  res.render('customize', {
+    user,
+    encryptedTwitchId: encrypt(user.twitchId),
+    overlayStyle: OverlayStyle.sanitize(user.overlayStyle)
+  });
+}));
+
+// POST /dashboard/overlay-style  (JSON). Saves how the streamer's overlay looks and updates
+// any open OBS overlay instantly. Everything is re-checked here; the browser is never trusted.
+router.post('/dashboard/overlay-style', ensureAuthenticated, styleLimiter, asyncHandler(async (req, res) => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const isReset = body.reset === true;
+  const hasSettings = Object.keys(OverlayStyle.DEFAULTS).some(k => Object.prototype.hasOwnProperty.call(body, k));
+  if (!isReset && !hasSettings) {
+    return res.status(400).json({ ok: false, error: 'No settings received.' });
+  }
+
+  const style = OverlayStyle.sanitize(isReset ? {} : body);
+  await prisma.user.update({
+    where: { id: req.user.id },
+    data: { overlayStyle: OverlayStyle.compact(style) } // only what differs from the defaults
+  });
+
+  try {
+    getIO().to(encrypt(req.user.twitchId)).emit('styleUpdated', { style });
+  } catch (err) {
+    console.error('❌ Could not push overlay style:', err.message || err);
+  }
+
+  res.json({ ok: true, style });
 }));
 
 // POST /dashboard/command

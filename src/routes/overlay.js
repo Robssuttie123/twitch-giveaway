@@ -2,6 +2,29 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../db');
 const { decrypt } = require('../utils/crypto');
+const OverlayStyle = require('../../public/js/overlayStyle.js');
+
+// The streamer's saved look. A database hiccup must never stop the overlay from loading,
+// so any failure quietly falls back to the standard look.
+async function loadStyle(twitchId) {
+  try {
+    const user = await prisma.user.findUnique({ where: { twitchId }, select: { overlayStyle: true } });
+    return OverlayStyle.sanitize(user && user.overlayStyle);
+  } catch (err) {
+    console.error('❌ Could not load overlay style:', err.message || err);
+    return OverlayStyle.sanitize(null);
+  }
+}
+
+function styleForView(style) {
+  const vars = OverlayStyle.toVars(style);
+  return {
+    style,
+    cssText: Object.keys(vars).map(k => `${k}:${vars[k]}`).join(';'),
+    attrs: OverlayStyle.toAttrs(style),
+    fontUrl: OverlayStyle.fontUrl(style)
+  };
+}
 
 // Overlay page render
 router.get('/overlay/:encryptedId', async (req, res) => {
@@ -14,7 +37,10 @@ router.get('/overlay/:encryptedId', async (req, res) => {
     }
 
     res.render('overlay', {
-      twitchId: encryptedId // still encrypted for socket room
+      twitchId: encryptedId, // still encrypted for socket room
+      preview: req.query.preview === '1', // the dashboard's preview frame: sample data, no live connection
+      still: req.query.preview === '1' && req.query.still === '1', // the dashboard's static picture: no animation, no page flipping
+      ...styleForView(await loadStyle(twitchId))
     });
   } catch (err) {
     console.error(`❌ Failed to decrypt overlay ID (${encryptedId}):`, err.message);
@@ -30,6 +56,7 @@ router.get('/api/overlay/:encryptedId/entries', async (req, res) => {
 
     const twitchId = decrypt(encryptedId);
 
+    const style = await loadStyle(twitchId);
     const activeGiveaway = await prisma.giveaway.findFirst({
       where: {
         user: {
@@ -43,12 +70,13 @@ router.get('/api/overlay/:encryptedId/entries', async (req, res) => {
     });
 
     if (!activeGiveaway) {
-      return res.json({ entries: [], command: null });
+      return res.json({ entries: [], command: null, style });
     }
 
     res.json({
       entries: activeGiveaway.entries.map(e => e.username),
-      command: activeGiveaway.command
+      command: activeGiveaway.command,
+      style
     });
   } catch (err) {
     if (process.env.NODE_ENV !== 'production') {
